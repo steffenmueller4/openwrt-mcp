@@ -195,7 +195,10 @@ def build_server(settings: Settings) -> MCPServer:
 
     @tool(probe=True)
     async def wifi_scan(interface: str | None = None) -> dict[str, Any]:
-        """Scan for nearby Wi-Fi networks. May briefly disturb connected Wi-Fi clients.
+        """Scan for nearby Wi-Fi networks. Can disconnect Wi-Fi clients, so ask the user first.
+
+        The radio leaves its channel during the scan. Clients, especially on 5 GHz, may drop
+        out or move to another band for a while.
 
         One scan covers only the band of its interface. interface is a name from
         get_router_wifi_status; the default is the first one. For the other bands, scan again

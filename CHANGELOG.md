@@ -14,6 +14,7 @@ Merging a new version heading into `main` publishes that version.
 - `get_router_wifi_status` reports the channel in use as `channel`. The configured value, often
   `auto`, moved to `configured_channel`.
 - `wifi_scan` reports which band it covered, and which interfaces to use for the other bands.
+  Its description now warns that a scan can disconnect Wi-Fi clients.
 
 ### Fixed
 
