@@ -157,7 +157,7 @@ The tests run against a simulated router.
 Merging a new version heading in `CHANGELOG.md` into `main` tags that version and publishes its
 image. `version` in `pyproject.toml` must match.
 
-[docs/going-public.md](docs/going-public.md) lists the steps for making this repository public.
+[docs/going-public.md](docs/going-public.md) records how this public repository is protected.
 
 ## Licence
 

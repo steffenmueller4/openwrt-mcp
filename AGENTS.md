@@ -13,7 +13,7 @@ Read-only MCP server for OpenWrt routers. See `README.md` for usage.
 - stdout carries the MCP protocol. Never print to it.
 - AsyncSSH replaces an empty `known_hosts` value with the user's own file, so `ssh.py` passes a
   callable.
-- Use made-up example data in code and tests. The repository may become public.
+- Use made-up example data in code and tests. The repository is public.
 
 ## Checks
 
