@@ -9,6 +9,8 @@ Merging a new version heading into `main` publishes that version.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
 ### Changed
 
 - `get_router_wifi_status` reports the channel in use as `channel`. The configured value, often
