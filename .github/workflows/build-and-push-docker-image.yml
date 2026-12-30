@@ -1,0 +1,20 @@
+name: Build and Push Docker Image
+
+# The fallback for a release tag pushed by hand. Releases normally come
+# from release-from-changelog.yml, whose tag does not trigger this workflow
+# (GITHUB_TOKEN pushes never do), so no release is built twice. No branch trigger
+# and no workflow_dispatch: an image is only pushed for a release tag.
+on:
+  push:
+    # The pattern is loose on purpose: a malformed tag should fail the job
+    # loudly rather than be silently ignored.
+    tags: ['v*']
+
+jobs:
+  release:
+    permissions:
+      packages: write
+      contents: read
+    uses: ./.github/workflows/build-image.yml
+    with:
+      push: true

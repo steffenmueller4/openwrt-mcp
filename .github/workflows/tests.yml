@@ -1,0 +1,81 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+# The job names are the required status checks in .github/rulesets/main.json.
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Lint
+        run: |
+          uv run --no-sync ruff check
+          uv run --no-sync ruff format --check
+      - name: Run tests
+        run: uv run --no-sync pytest -m "not docker"
+
+  image-test:
+    # Builds the image (amd64 only, nothing is pushed) and calls every tool in it
+    # against the simulated router, so a broken image -- typically a Dependabot
+    # bump of the base image -- fails the pull request instead of a release.
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Build image
+        run: docker build -t openwrt-mcp:test .
+      - name: Test image
+        env:
+          REQUIRE_DOCKER_IMAGE: "1"
+        run: uv run --no-sync pytest -m docker
+
+  release-version:
+    # A new version heading in CHANGELOG.md is released on merge, so its version
+    # is checked here first. Passes when there is nothing to release.
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # includes the release tags
+          persist-credentials: false
+      - name: Check the changelog version
+        run: python3 -I scripts/release_version.py
+
+  release-build:
+    # The release build itself -- both platforms, SBOM and provenance -- with
+    # nothing pushed. Inherits the read-only permissions above.
+    uses: ./.github/workflows/build-image.yml
+    with:
+      push: false

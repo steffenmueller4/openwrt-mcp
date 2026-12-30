@@ -1,0 +1,121 @@
+name: Build Image
+
+# The one build definition of the image, for linux/amd64 and linux/arm64 with
+# SBOM and provenance attestations. It is reusable on purpose: the
+# release workflows call it with push: true, every pull request with
+# push: false, so the build that a pull request checks is the build a
+# release pushes. The caller sets the permissions -- only the release grants
+# packages: write.
+on:
+  workflow_call:
+    inputs:
+      push:
+        description: Log in to GHCR and push the image. Only allowed for a vX.Y.Z tag.
+        type: boolean
+        required: true
+      version:
+        description: >-
+          Release version X.Y.Z when the run was not triggered by its tag. The tag
+          vX.Y.Z must exist and point at the commit being built.
+        type: string
+        default: ''
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/openwrt-mcp
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Determine version and image tags
+        id: meta
+        # GITHUB_REF_TYPE / GITHUB_REF_NAME are read from the environment rather
+        # than interpolated with ${{ }}, so a tag name can't inject shell code.
+        env:
+          PUSH: ${{ inputs.push }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          image="${REGISTRY}/${IMAGE_NAME}"
+
+          if [[ "${PUSH}" == "true" ]]; then
+            if [[ -n "${RELEASE_VERSION}" ]]; then
+              tag="v${RELEASE_VERSION}"
+            elif [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+              tag="${GITHUB_REF_NAME}"
+            else
+              echo "::error::Images are only pushed for a release tag, not '${GITHUB_REF_NAME}'"
+              exit 1
+            fi
+            # The pattern of the release trigger is loose on purpose: a
+            # malformed tag fails here loudly rather than being ignored.
+            if [[ ! "${tag}" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              echo "::error::Release tag '${tag}' is not of the form vX.Y.Z"
+              exit 1
+            fi
+            major="${BASH_REMATCH[1]}"; minor="${BASH_REMATCH[2]}"; patch="${BASH_REMATCH[3]}"
+            version="${major}.${minor}.${patch}"
+            git fetch --depth=1 origin "+refs/tags/${tag}:refs/tags/${tag}"
+            if [[ "$(git rev-parse "refs/tags/${tag}^{commit}")" != "$(git rev-parse HEAD)" ]]; then
+              echo "::error::Release tag '${tag}' does not point at the commit being built"
+              exit 1
+            fi
+            if ! grep -qF "## [${version}]" CHANGELOG.md; then
+              echo "::error::CHANGELOG.md has no '## [${version}]' section"
+              exit 1
+            fi
+            tags=("${image}:${version}" "${image}:${major}.${minor}" "${image}:${major}" "${image}:latest")
+            output_args="--push $(printf -- '--tag %s ' "${tags[@]}")"
+          else
+            # A pull request build is written to disk as an OCI layout, never to
+            # a registry, so the attestations in its index can be checked.
+            version="pr-$(git rev-parse --short HEAD)"
+            output_args="--output type=oci,dest=build-output,tar=false"
+          fi
+
+          {
+            echo "version=${version}"
+            echo "revision=$(git rev-parse HEAD)"
+            echo "created=$(git log -1 --format=%cI)"
+            echo "output_args=${output_args}"
+          } >> "$GITHUB_OUTPUT"
+      - name: Log in to GHCR
+        if: ${{ inputs.push }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build image
+        # --sbom / --provenance attach an SPDX SBOM and SLSA provenance to every
+        # platform image. They need the docker-container driver that
+        # setup-buildx-action creates.
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          REVISION: ${{ steps.meta.outputs.revision }}
+          CREATED: ${{ steps.meta.outputs.created }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+          OUTPUT_ARGS: ${{ steps.meta.outputs.output_args }}
+        run: |
+          # OUTPUT_ARGS is word-split on purpose: it holds several options.
+          # shellcheck disable=SC2086
+          docker buildx build \
+            -f Dockerfile \
+            --sbom=true \
+            --provenance=mode=max \
+            --build-arg VERSION="${VERSION}" \
+            --build-arg REVISION="${REVISION}" \
+            --build-arg CREATED="${CREATED}" \
+            --build-arg SOURCE="${SOURCE}" \
+            ${OUTPUT_ARGS} \
+            --platform linux/amd64,linux/arm64 .
+      - name: Check attestations
+        # Every platform must carry an SPDX SBOM and SLSA provenance.
+        if: ${{ !inputs.push }}
+        run: python3 -I scripts/check_attestations.py build-output linux/amd64 linux/arm64

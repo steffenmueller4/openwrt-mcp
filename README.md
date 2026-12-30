@@ -63,6 +63,15 @@ volume keeps the router's host key between sessions, so do not leave it out.
 
 After updating the code, build the image again.
 
+### Use the published image
+
+Releases are published as `ghcr.io/steffenmueller4/openwrt-mcp` for `amd64` and `arm64`, tagged with
+the version (such as `0.1.0`) and `latest`. To use one, skip the build and replace `openwrt-mcp` at
+the end of the command with the full image name. While the package is private, you first need to log
+in with `docker login ghcr.io` and a token that has the `read:packages` scope.
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed.
+
 ## Run without Docker
 
 Requires [uv](https://docs.astral.sh/uv/), which also provides Python 3.15 if needed.
@@ -113,6 +122,8 @@ briefly disturb connected Wi-Fi clients.
 
 ## Security
 
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
 - **What makes it read-only:** every command must match a fixed allowlist in
   [`commands.py`](src/openwrt_mcp/commands.py) before it is sent. The router itself does not
   enforce this. The login normally has full root rights, so protect the password accordingly.
@@ -142,6 +153,11 @@ docker build -t openwrt-mcp:test .               # image used by the Docker test
 ```
 
 The tests run against a simulated router.
+
+Merging a new version heading in `CHANGELOG.md` into `main` tags that version and publishes its
+image. `version` in `pyproject.toml` must match.
+
+[docs/going-public.md](docs/going-public.md) lists the steps for making this repository public.
 
 ## Licence
 

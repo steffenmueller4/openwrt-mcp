@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # Wait a week, so that a compromised release is likely to be noticed first. This does not
+    # delay Dependabot's security updates.
+    cooldown:
+      default-days: 7
+
+  # No cooldown: new base images mostly contain security fixes, which arrive as ordinary updates.
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "daily"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "daily"
+    cooldown:
+      default-days: 7
