@@ -1,6 +1,7 @@
 """Run the real program over stdio, both installed locally and as the Docker image."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -24,8 +25,10 @@ def image_exists() -> bool:
     return shutil.which("docker") is not None and docker("image", "inspect", IMAGE).returncode == 0
 
 
+# CI sets this so that a missing image fails the tests instead of skipping them.
+REQUIRE_IMAGE = os.environ.get("REQUIRE_DOCKER_IMAGE") == "1"
 needs_image = pytest.mark.skipif(
-    not image_exists(), reason=f"build it first: docker build -t {IMAGE} ."
+    not REQUIRE_IMAGE and not image_exists(), reason=f"build it first: docker build -t {IMAGE} ."
 )
 
 
@@ -116,4 +119,7 @@ async def test_docker_image(tmp_path: Path, volume: str):
 @pytest.mark.docker
 @needs_image
 def test_docker_image_runs_unprivileged():
-    assert docker("run", "--rm", "--entrypoint", "id", IMAGE, "-u").stdout.strip() == "10001"
+    result = docker(
+        *("run", "--rm", "--entrypoint", "python", IMAGE, "-c", "import os; print(os.getuid())")
+    )
+    assert result.stdout.strip() == "10001", result.stderr
