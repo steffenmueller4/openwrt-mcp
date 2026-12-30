@@ -6,3 +6,4 @@
 !THIRD_PARTY_NOTICES.md
 !src
 **/__pycache__
+!CHANGELOG.md
