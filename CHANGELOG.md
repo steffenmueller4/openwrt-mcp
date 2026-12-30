@@ -9,6 +9,8 @@ Merging a new version heading into `main` publishes that version.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
 ### Changed
 
 - `get_router_dhcp_leases` lists the interfaces with DHCP in `dhcp_enabled_on`. If DHCP is turned
