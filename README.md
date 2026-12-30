@@ -13,28 +13,27 @@ OpenWrt default.
 
 ## Run with Docker
 
-1. Build the image:
+1. Create a file named `.env` with your router's address and password:
 
    ```sh
-   docker build -t openwrt-mcp .
-   ```
-
-2. Create the configuration, then enter your router's address and password in `.env`:
-
-   ```sh
-   cp .env.example .env
-   chmod 600 .env
+   OPENWRT_HOST=192.168.1.1
+   OPENWRT_PASSWORD=your-password
    ```
 
    Do not put quotes around the values. Use the router's IP address, because local names such as
-   `openwrt.lan` may not resolve inside the container.
+   `openwrt.lan` may not resolve inside the container. Then make the file readable only by you:
 
-3. Register the server, for example in Claude Code (run this in the repository folder):
+   ```sh
+   chmod 600 .env
+   ```
+
+2. Register the server, for example in Claude Code (run this in the folder with the `.env` file):
 
    ```sh
    claude mcp add --scope user openwrt -- docker run -i --rm --init \
      --read-only --cap-drop ALL --security-opt no-new-privileges \
-     --env-file "$PWD/.env" -v openwrt-mcp-data:/data openwrt-mcp
+     --env-file "$PWD/.env" -v openwrt-mcp-data:/data \
+     ghcr.io/steffenmueller4/openwrt-mcp:0.3.0
    ```
 
    Other clients use JSON:
@@ -49,28 +48,29 @@ OpenWrt default.
            "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
            "--env-file", "/absolute/path/to/.env",
            "-v", "openwrt-mcp-data:/data",
-           "openwrt-mcp"
+           "ghcr.io/steffenmueller4/openwrt-mcp:0.3.0"
          ]
        }
      }
    }
    ```
 
-4. Ask your assistant to test the router connection.
+3. Ask your assistant to test the router connection.
 
 The client starts a container for each session and removes it afterwards. The `openwrt-mcp-data`
 volume keeps the router's host key between sessions, so do not leave it out.
 
-After updating the code, build the image again.
+To update, register the server again with a newer version from the [changelog](CHANGELOG.md). The
+image is available for `amd64` and `arm64`.
 
-### Use the published image
+### Build the image yourself
 
-Releases are published as `ghcr.io/steffenmueller4/openwrt-mcp` for `amd64` and `arm64`, tagged with
-the version (such as `0.1.0`) and `latest`. To use one, skip the build and replace `openwrt-mcp` at
-the end of the command with the full image name. While the package is private, you first need to log
-in with `docker login ghcr.io` and a token that has the `read:packages` scope.
+```sh
+docker build -t openwrt-mcp .
+```
 
-See [CHANGELOG.md](CHANGELOG.md) for what changed.
+Then use `openwrt-mcp` instead of the full image name above. After changing the code, build the image
+again.
 
 ## Run without Docker
 

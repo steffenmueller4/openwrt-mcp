@@ -40,6 +40,6 @@ server is run as a container.
   together.
 - **Merging a new `## [X.Y.Z]` heading in `CHANGELOG.md` publishes that release.** Add changes under
   `## [Unreleased]`, and add a version heading only when the user asks for a release. Update the
-  version in `pyproject.toml` with it and run `uv lock`.
+  version in `pyproject.toml` and the image tags in `README.md` with it, and run `uv lock`.
 - Work on a branch named `<area>/<short-topic>`. Ask before pushing or opening a pull request.
   Never merge, push to `main`, push a tag or force-push.
