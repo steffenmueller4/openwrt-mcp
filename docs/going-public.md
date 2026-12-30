@@ -71,5 +71,5 @@ Everything becomes public, not only the current files:
 
 ## 4. Optional: make the image public
 
-The image has its own visibility: on your GitHub profile, **Packages > openwrt-mcp > Package
-settings**. A public package cannot be made private again.
+- [x] The image has its own visibility: on your GitHub profile, **Packages > openwrt-mcp > Package
+  settings**. A public package cannot be made private again.
