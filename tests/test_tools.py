@@ -2,7 +2,7 @@ import json
 from collections.abc import AsyncIterator
 
 import pytest
-from fake_router import SECRETS
+from fake_router import SECRETS, WIRELESS
 from mcp import Client
 
 from openwrt_mcp.server import build_server
@@ -90,6 +90,8 @@ async def test_network_and_wifi(call):
     assert wan["addresses"] == ["203.0.113.5/24"]
     first, second = (await call("get_router_wifi_status"))["interfaces"]
     assert (first["ssid"], first["client_count"]) == ("Home", 2)
+    assert (first["channel"], first["configured_channel"]) == (100, "auto")
+    assert second["channel"] is None
     assert first["clients"][0] == {
         "mac": "aa:bb:cc:dd:ee:01",
         "signal_dbm": -52,
@@ -106,8 +108,13 @@ async def test_wifi_clients_fall_back_to_iw(call, router):
         "Station aa:bb:cc:dd:ee:01 (on phy0-ap0)\n\tinactive time:\t30 ms\n"
         "\tsignal:  \t-52 [-55, -56] dBm\n\ttx bitrate:\t144.4 MBit/s MCS 15\n"
     )
-    clients = (await call("get_router_wifi_status"))["interfaces"][0]["clients"]
-    assert clients == [
+    router.overrides["iwinfo phy0-ap0 info"] = ("", "ash: iwinfo: not found", 127)
+    router.overrides["iw dev phy0-ap0 info"] = (
+        "Interface phy0-ap0\n\tssid Home\n\tchannel 100 (5500 MHz), width: 80 MHz\n"
+    )
+    interface = (await call("get_router_wifi_status"))["interfaces"][0]
+    assert interface["channel"] == 100
+    assert interface["clients"] == [
         {
             "mac": "aa:bb:cc:dd:ee:01",
             "signal_dbm": -52,
@@ -207,3 +214,24 @@ async def test_text_filters_never_reach_the_router(call, router):
     ):
         await call(tool, **{parameter: "x; reboot"})
     assert not any("reboot" in command for command in router.commands)
+
+
+async def test_wifi_scan_names_its_band_and_the_missing_ones(call, router):
+    scan = await call("wifi_scan")
+    assert (scan["interface"], scan["band"], scan["bands_not_scanned"]) == ("phy0-ap0", "5g", [])
+
+    status = json.loads(json.dumps(WIRELESS))
+    status["radio1"]["interfaces"] = [{"ifname": "phy1-ap0"}, {"ifname": "phy1-ap1"}]
+    router.overrides["ubus call network.wireless status"] = json.dumps(status)
+    scan = await call("wifi_scan")
+    assert scan["bands_not_scanned"] == [{"band": "2g", "interface": "phy1-ap0"}]
+
+
+async def test_wifi_scan_with_an_unknown_interface_fails(router, settings):
+    # This is how a real router answers: iwinfo exits with 0 and prints its usage to stderr.
+    router.overrides["iwinfo wlan9 scan"] = ("", "Usage:\n\tiwinfo <device> info\n", 0)
+    router.overrides["iw dev wlan9 scan"] = ("", "command failed: No such device (-19)", 237)
+    async with Client(build_server(settings)) as client:
+        result = await client.call_tool("wifi_scan", {"interface": "wlan9"})
+    assert result.is_error
+    assert "No such device" in result.content[0].text

@@ -14,7 +14,7 @@ WIRELESS = {
     "radio0": {
         "up": True,
         "disabled": False,
-        "config": {"band": "5g", "channel": "36", "htmode": "HE80"},
+        "config": {"band": "5g", "channel": "auto", "htmode": "HE80"},
         "interfaces": [
             {
                 "section": "default_radio0",
@@ -102,6 +102,11 @@ RESPONSES: dict[str, str | tuple[str, str, int]] = {
     "\texpected throughput: unknown\n\n"
     "AA:BB:CC:DD:EE:02  -70 dBm / unknown (SNR -70)  10 ms ago\n"
     "\tRX: 6.0 MBit/s   10 Pkts.\n\tTX: 6.0 MBit/s   20 Pkts.\n",
+    # An SSID may contain anything, also text that looks like a channel.
+    "iwinfo phy0-ap0 info": 'phy0-ap0 ESSID: "Mode: Channel: 9 (x)"\n'
+    "         Access Point: AA:BB:CC:DD:EE:00\n"
+    "         Mode: Master  Channel: 100 (5.500 GHz)  HT Mode: HE80\n"
+    "         Center Channel 1: 106 2: unknown\n",
     "iwinfo phy0-ap0 scan": "Cell 01 - Address: 11:22:33:44:55:66\n"
     '          ESSID: "Neighbour"\n'
     "          Mode: Master  Frequency: 5.180 GHz  Band: 5 GHz  Channel: 36\n"

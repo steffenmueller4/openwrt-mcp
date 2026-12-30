@@ -9,6 +9,16 @@ Merging a new version heading into `main` publishes that version.
 
 ## [Unreleased]
 
+### Changed
+
+- `get_router_wifi_status` reports the channel in use as `channel`. The configured value, often
+  `auto`, moved to `configured_channel`.
+- `wifi_scan` reports which band it covered, and which interfaces to use for the other bands.
+
+### Fixed
+
+- `wifi_scan` with an unknown interface name reports an error instead of finding no networks.
+
 ## [0.1.0] - 2026-12-30
 
 ### Added
