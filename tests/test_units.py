@@ -11,7 +11,7 @@ from openwrt_mcp.commands import (
     validate_mac,
 )
 from openwrt_mcp.config import ConfigError, Settings
-from openwrt_mcp.redact import is_secret_option, redact_text
+from openwrt_mcp.redact import is_secret_key, is_secret_option, redact_text
 
 ENV = {"OPENWRT_HOST": "192.168.1.1", "OPENWRT_PASSWORD": "pw with spaces "}
 
@@ -109,6 +109,13 @@ def test_secret_options(name):
 )  # fmt: skip
 def test_ordinary_options(name):
     assert not is_secret_option(name)
+
+
+def test_only_the_exact_luci_key_is_public():
+    assert not is_secret_key("luci.flash_keep.passwd")
+    for key in ("luci.other.passwd", "rpcd.flash_keep.passwd", "luci.flash_keep.password"):
+        assert is_secret_key(key)
+    assert not is_secret_key("wireless.key")  # a section, not an option
 
 
 @pytest.mark.parametrize(

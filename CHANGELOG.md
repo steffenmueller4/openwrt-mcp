@@ -9,6 +9,15 @@ Merging a new version heading into `main` publishes that version.
 
 ## [Unreleased]
 
+### Changed
+
+- `get_router_dhcp_leases` lists the interfaces with DHCP in `dhcp_enabled_on`. If DHCP is turned
+  off, for example on an access point, the DHCP tools and `get_router_context` say so.
+
+### Fixed
+
+- `luci.flash_keep.passwd`, which is only a file path, is no longer redacted.
+
 ## [0.2.0] - 2026-12-30
 
 ### Changed

@@ -17,13 +17,17 @@ from openwrt_mcp.commands import (
     validate_mac,
     validate_uci_config,
 )
-from openwrt_mcp.redact import REDACTED, is_secret_option, redact_text
+from openwrt_mcp.redact import REDACTED, is_secret_key, redact_text
 from openwrt_mcp.ssh import CommandResult, RouterError, RouterSSH
 
 type Json = dict[str, Any]
 
 LOG_LEVELS = ("emerg", "alert", "crit", "err", "warn", "notice", "info", "debug")
 _LOG_WINDOW = 2000
+_DHCP_OFF = (
+    "The IPv4 DHCP server is turned off in this router's configuration. Devices may still be "
+    "connected and get their addresses from another router."
+)
 
 _UCI_LINE = re.compile(
     r"^([\w@.\[\]-]+)="
@@ -102,7 +106,7 @@ class Router:
             for interface in result["wifi"]["interfaces"]:
                 interface.pop("clients")
         if "dhcp" in result:
-            result["dhcp"] = {"lease_count": result["dhcp"]["lease_count"]}
+            result["dhcp"].pop("leases")
         result["errors"] = errors
         return result
 
@@ -258,9 +262,22 @@ class Router:
                     "expires_at_unix": int(fields[0]) or None,
                 }
             )
-        return {"lease_count": len(leases), "leases": leases}
+        enabled_on = []
+        for options in await self._dhcp_sections("dhcp"):
+            ignored = options.get("ignore", ["0"])[0] in ("1", "on", "true", "yes", "enabled")
+            if not ignored and options.get("dhcpv4") != ["disabled"]:
+                enabled_on += options.get("interface", [])
+        result: Json = {
+            "dhcp_enabled_on": enabled_on,
+            "lease_count": len(leases),
+            "leases": leases,
+        }
+        if not enabled_on:
+            result["note"] = _DHCP_OFF
+        return result
 
-    async def static_leases(self) -> Json:
+    async def _dhcp_sections(self, kind: str) -> list[dict[str, list[str]]]:
+        """Return the options of all sections of one type in the DHCP configuration."""
         sections: dict[str, dict[str, list[str]]] = {}
         types: dict[str, str] = {}
         for key, values in _parse_uci(await self._read("uci show dhcp")):
@@ -269,11 +286,11 @@ class Router:
                 sections.setdefault(section, {})[option[0]] = values
             else:
                 types[section] = values[0]
+        return [sections.get(section, {}) for section, value in types.items() if value == kind]
+
+    async def static_leases(self) -> Json:
         leases = []
-        for section, kind in types.items():
-            if kind != "host":
-                continue
-            options = sections.get(section, {})
+        for options in await self._dhcp_sections("host"):
             leases.append(
                 {
                     "hostname": " ".join(options.get("name", [])) or None,
@@ -287,7 +304,8 @@ class Router:
         if bool(mac) == bool(ip):
             raise InvalidInput("Provide either mac_address or ip_address")
         wanted = validate_mac(mac) if mac else validate_ip(ip or "")
-        leases = (await self.dhcp_leases())["leases"]
+        dhcp = await self.dhcp_leases()
+        leases = dhcp["leases"]
         static = (await self.static_leases())["static_leases"]
         lease = next((item for item in leases if wanted in (item["mac"], item["ip"])), None)
         reservation = next(
@@ -300,12 +318,15 @@ class Router:
             for line in await self._log_lines(_LOG_WINDOW)
             if _is_dhcp(line) and pattern.search(line)
         ]
-        return {
+        result: Json = {
             "device": wanted,
             "active_lease": lease,
             "static_lease": reservation,
             "recent_dhcp_events": events[-10:],
         }
+        if "note" in dhcp:
+            result["note"] = dhcp["note"]
+        return result
 
     # Logs
 
@@ -458,8 +479,7 @@ def _parse_uci(raw: str) -> list[tuple[str, list[str]]]:
 
 
 def _redact_uci(key: str, values: list[str]) -> str | list[str]:
-    parts = key.split(".")
-    if len(parts) > 2 and is_secret_option(parts[-1]):
+    if is_secret_key(key):
         return REDACTED
     cleaned = [redact_text(value) for value in values]
     return cleaned[0] if len(cleaned) == 1 else cleaned

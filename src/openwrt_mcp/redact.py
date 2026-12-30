@@ -21,6 +21,10 @@ _PUBLIC_OPTION = re.compile(
     re.IGNORECASE,
 )
 
+# Whole keys that are harmless although other options of the same name may hold a secret.
+# luci.flash_keep lists files to keep during a firmware upgrade, such as /etc/passwd.
+_PUBLIC_KEYS = frozenset({"luci.flash_keep.passwd"})
+
 _NAMES = (
     r"password|passwd|passphrase|psk|secret|token|private[_-]?key|preshared[_-]?key"
     r"|pre[_-]?shared|api[_-]?key|key"
@@ -48,6 +52,12 @@ def redact_text(text: str) -> str:
     for pattern, replacement in _TEXT_PATTERNS:
         text = pattern.sub(replacement, text)
     return text
+
+
+def is_secret_key(key: str) -> bool:
+    """Decide for a full UCI key, such as wireless.default_radio0.key."""
+    parts = key.split(".")
+    return len(parts) > 2 and key not in _PUBLIC_KEYS and is_secret_option(parts[-1])
 
 
 def is_secret_option(name: str) -> bool:

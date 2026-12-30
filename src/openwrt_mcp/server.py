@@ -135,7 +135,7 @@ def build_server(settings: Settings) -> MCPServer:
 
     @tool()
     async def get_router_dhcp_leases() -> dict[str, Any]:
-        """List active IPv4 DHCP leases."""
+        """List active IPv4 DHCP leases and the interfaces on which DHCP is enabled."""
         return await router.dhcp_leases()
 
     @tool()
