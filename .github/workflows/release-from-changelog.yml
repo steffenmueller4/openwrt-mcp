@@ -6,7 +6,8 @@ name: Release from Changelog
 on:
   push:
     branches: [main]
-    paths: [CHANGELOG.md]
+    # The workflow itself is included, so that fixing it retries a release that failed.
+    paths: [CHANGELOG.md, .github/workflows/release-from-changelog.yml]
 
 permissions: {}
 
@@ -26,13 +27,16 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Includes the release tags. Fetching only refs/tags/* fails before the first release,
+          # when there are none.
+          fetch-depth: 0
       - name: Determine the version to release
         # Repeats the check of the pull request, because a pull request
         # can be merged with failing checks.
         id: version
         run: |
           set -euo pipefail
-          git fetch --depth=1 origin '+refs/tags/*:refs/tags/*'
           version="$(python3 -I scripts/release_version.py)"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
       - name: Tag the release
