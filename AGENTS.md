@@ -8,7 +8,8 @@ Read-only MCP server for OpenWrt routers. See `README.md` for usage.
   the allowlist in `src/openwrt_mcp/commands.py`. Add only commands that cannot change the router,
   match them in full, and validate every argument before building the command.
 - **Secrets are redacted by option name** in `src/openwrt_mcp/redact.py`. When a harmless setting is
-  hidden, exempt its exact name in `_PUBLIC_OPTION` and do not loosen the general pattern.
+  hidden, exempt its exact name in `_PUBLIC_OPTION` and do not loosen the general pattern. If other
+  options of that name can be secret, exempt the full key in `_PUBLIC_KEYS`.
 - stdout carries the MCP protocol. Never print to it.
 - AsyncSSH replaces an empty `known_hosts` value with the user's own file, so `ssh.py` passes a
   callable.

@@ -90,7 +90,9 @@ RESPONSES: dict[str, str | tuple[str, str, int]] = {
     "uci show rpcd": "rpcd.@login[0]=login\nrpcd.@login[0].password='$1$hash$8'\n",
     "uci show dropbear": "dropbear.@dropbear[0]=dropbear\n"
     "dropbear.@dropbear[0].PasswordAuth='on'\ndropbear.@dropbear[0].RootPasswordAuth='off'\n",
-    "uci show dhcp": "dhcp.lan=dhcp\ndhcp.lan.ip='not-a-host'\ndhcp.@host[0]=host\n"
+    "uci show dhcp": "dhcp.lan=dhcp\ndhcp.lan.interface='lan'\n"
+    "dhcp.wan=dhcp\ndhcp.wan.interface='wan'\n"
+    "dhcp.wan.ignore='1'\ndhcp.lan.ip='not-a-host'\ndhcp.@host[0]=host\n"
     "dhcp.@host[0].name='laptop'\ndhcp.@host[0].mac='AA:BB:CC:DD:EE:01' 'AA:BB:CC:DD:EE:09'\n"
     "dhcp.@host[0].ip='192.168.1.10'\n",
     "command -v opkg": ("", "", 127),

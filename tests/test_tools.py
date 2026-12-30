@@ -63,7 +63,7 @@ async def test_system(call):
     assert info["uptime_seconds"] == 12345
     assert info["memory_used_percent"] == 40.0
     context = await call("get_router_context")
-    assert context["dhcp"] == {"lease_count": 2}
+    assert context["dhcp"] == {"dhcp_enabled_on": ["lan"], "lease_count": 2}
     assert context["errors"] == {}
 
 
@@ -157,6 +157,21 @@ async def test_dhcp(call):
     assert device["active_lease"] == leases[0]
     assert device["static_lease"] == static[0]
     assert len(device["recent_dhcp_events"]) == 1  # not 192.168.1.100
+
+
+@pytest.mark.parametrize("option", ["ignore='1'", "dhcpv4='disabled'"])
+async def test_a_router_without_dhcp_says_so(call, router, option):
+    assert "note" not in await call("get_router_dhcp_leases")
+    router.overrides["cat /tmp/dhcp.leases"] = ("", "cat: No such file or directory", 1)
+    router.overrides["uci show dhcp"] = (
+        f"dhcp.lan=dhcp\ndhcp.lan.interface='lan'\ndhcp.lan.{option}\n"
+    )
+    leases = await call("get_router_dhcp_leases")
+    assert (leases["dhcp_enabled_on"], leases["lease_count"]) == ([], 0)
+    device = await call("get_device_dhcp_details", ip_address="192.168.1.10")
+    context = await call("get_router_context")
+    for result in (leases, device, context["dhcp"]):
+        assert "turned off" in result["note"]
 
 
 async def test_missing_lease_file_means_no_leases(call, router):
