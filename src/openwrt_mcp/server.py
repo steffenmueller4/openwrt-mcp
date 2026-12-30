@@ -108,7 +108,7 @@ def build_server(settings: Settings) -> MCPServer:
 
     @tool()
     async def get_router_wifi_status() -> dict[str, Any]:
-        """Get radios, SSIDs and connected Wi-Fi clients with signal strength."""
+        """Get radios, channels, SSIDs and connected Wi-Fi clients with signal strength."""
         return await router.wifi_status()
 
     @tool()
@@ -197,7 +197,9 @@ def build_server(settings: Settings) -> MCPServer:
     async def wifi_scan(interface: str | None = None) -> dict[str, Any]:
         """Scan for nearby Wi-Fi networks. May briefly disturb connected Wi-Fi clients.
 
-        interface is a name from get_router_wifi_status; the default is the first one.
+        One scan covers only the band of its interface. interface is a name from
+        get_router_wifi_status; the default is the first one. For the other bands, scan again
+        with the interfaces listed in bands_not_scanned.
         """
         return await router.wifi_scan(interface)
 

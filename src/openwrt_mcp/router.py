@@ -170,7 +170,7 @@ class Router:
                         "up": status.get("up"),
                         "disabled": status.get("disabled"),
                         "band": settings.get("band"),
-                        "channel": settings.get("channel"),
+                        "configured_channel": settings.get("channel"),
                         "htmode": settings.get("htmode"),
                         "interface": item.get("ifname"),
                         "ssid": config.get("ssid"),
@@ -181,16 +181,34 @@ class Router:
                 )
         return interfaces
 
+    async def _iwinfo(self, name: str, action: str, timeout: int | None = None) -> str | None:  # noqa: ASYNC109
+        """Return the output, or None when iwinfo is missing or does not know the interface."""
+        result = await self._ssh.execute(f"iwinfo {name} {action}", timeout=timeout)
+        # For an unknown interface, iwinfo prints its usage to stderr and still exits with 0.
+        if not result.ok or result.stderr.lstrip().startswith("Usage:"):
+            return None
+        return result.stdout
+
+    async def _channel_in_use(self, name: str) -> int | None:
+        info = await self._iwinfo(name, "info")
+        if info is not None:
+            match = re.search(r"^\s+Mode: .*?\bChannel: (\d+)", info, re.MULTILINE)
+        else:
+            result = await self._ssh.execute(f"iw dev {name} info")
+            match = result.ok and re.search(r"^\s+channel (\d+) \(", result.stdout, re.MULTILINE)
+        return int(match[1]) if match else None
+
     async def wifi_status(self) -> Json:
         interfaces = await self._wifi_interfaces()
         for item in interfaces:
-            item.update({"client_count": 0, "clients": []})
+            item.update({"channel": None, "client_count": 0, "clients": []})
             if not item["interface"]:
                 continue
             name = validate_interface(item["interface"])
-            result = await self._ssh.execute(f"iwinfo {name} assoclist")
-            if result.ok:
-                clients = _parse_iwinfo_clients(result.stdout)
+            item["channel"] = await self._channel_in_use(name)
+            stations = await self._iwinfo(name, "assoclist")
+            if stations is not None:
+                clients = _parse_iwinfo_clients(stations)
             else:
                 result = await self._ssh.execute(f"iw dev {name} station dump")
                 if not result.ok:
@@ -372,24 +390,34 @@ class Router:
 
     async def wifi_scan(self, interface: str | None) -> Json:
         if interface:
-            name = validate_interface(interface)
-        else:
-            names = [item["interface"] for item in await self._wifi_interfaces()]
-            name = next(filter(None, names), None)
-            if name is None:
-                raise RouterError("The router has no active Wi-Fi interface to scan with")
-            validate_interface(name)
-        result = await self._ssh.execute(f"iwinfo {name} scan", timeout=45)
-        if result.ok and "Scanning not possible" not in result.stdout:
-            source, networks = "iwinfo", _parse_iwinfo_scan(result.stdout)
+            validate_interface(interface)
+        active = {
+            item["interface"]: item["band"]
+            for item in await self._wifi_interfaces()
+            if item["interface"]
+        }
+        name = interface or next(iter(active), None)
+        if name is None:
+            raise RouterError("The router has no active Wi-Fi interface to scan with")
+        validate_interface(name)
+        output = await self._iwinfo(name, "scan", timeout=45)
+        if output is not None and "Scanning not possible" not in output:
+            source, networks = "iwinfo", _parse_iwinfo_scan(output)
         else:
             source = "iw"
             result = await self._ssh.execute(f"iw dev {name} scan", timeout=45)
             if not result.ok:
                 raise RouterError(f"Wi-Fi scan on {name} failed: {result.message}")
             networks = _parse_iw_scan(result.stdout)
+        band = active.get(name)
+        # One interface per band that this scan did not cover.
+        others = {other: key for key, other in reversed(active.items()) if other != band}
         return {
             "interface": name,
+            "band": band,
+            "bands_not_scanned": [
+                {"band": other, "interface": key} for other, key in others.items()
+            ],
             "source": source,
             "network_count": len(networks),
             "networks": networks,
