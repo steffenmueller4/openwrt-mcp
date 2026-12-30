@@ -118,7 +118,7 @@ Both variants store the password in the client's configuration file.
 | Active probes | `ping_host`, `traceroute_host`, `nslookup_host`, `diagnose_router_connectivity`, `wifi_scan` |
 
 Active probes change no settings, but they do send traffic from the router. A Wi-Fi scan can
-briefly disturb connected Wi-Fi clients.
+disconnect Wi-Fi clients on the scanned band or make them move to another band for a while.
 
 ## Security
 
