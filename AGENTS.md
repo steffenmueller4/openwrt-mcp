@@ -1,4 +1,4 @@
-# CLAUDE.md
+# AGENTS.md
 
 Read-only MCP server for OpenWrt routers. See `README.md` for usage.
 
