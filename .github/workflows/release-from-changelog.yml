@@ -1,0 +1,59 @@
+name: Release from Changelog
+
+# Merging a new "## [X.Y.Z]" section in CHANGELOG.md is the release: this tags the
+# pushed commit vX.Y.Z and builds and pushes its image. When the topmost
+# version already has a tag -- every other changelog edit -- nothing happens.
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
+
+permissions: {}
+
+# One release at a time, so :latest always ends up on the newest one.
+concurrency:
+  group: release-from-changelog
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Determine the version to release
+        # Repeats the check of the pull request, because a pull request
+        # can be merged with failing checks.
+        id: version
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin '+refs/tags/*:refs/tags/*'
+          version="$(python3 -I scripts/release_version.py)"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+      - name: Tag the release
+        if: steps.version.outputs.version != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          git tag "v${VERSION}"
+          git push origin "refs/tags/v${VERSION}"
+
+  release:
+    # Called from here because a tag pushed with GITHUB_TOKEN does not trigger
+    # build-and-push-docker-image.yml. If the build fails, use "Re-run failed
+    # jobs": re-running all jobs finds the tag in place and releases nothing.
+    needs: tag
+    if: needs.tag.outputs.version != ''
+    permissions:
+      packages: write
+      contents: read
+    uses: ./.github/workflows/build-image.yml
+    with:
+      push: true
+      version: ${{ needs.tag.outputs.version }}
