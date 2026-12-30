@@ -1,6 +1,6 @@
 [project]
 name = "openwrt-mcp"
-version = "0.2.0"
+version = "0.3.0"
 description = "Read-only MCP server for OpenWrt routers with simple password login"
 readme = "README.md"
 license = "Apache-2.0"
